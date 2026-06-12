@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RealtimeHub — 实时数据推送监控面板</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- ═══ Header ═══ -->
+  <header class="app-header">
+    <h1>
+      <span class="dot"></span>
+      RealtimeHub
+    </h1>
+    <div class="header-meta">
+      <span>
+        <span class="label">连接状态</span>
+        <span id="connectionBadge" class="connection-badge connected">
+          <span class="dot"></span> 已连接
+        </span>
+      </span>
+      <span>
+        <span class="label">客户端</span>
+        <span class="value" id="headerConnections">0</span>
+      </span>
+      <span>
+        <span class="label">推送次数</span>
+        <span class="value" id="headerPushes">0</span>
+      </span>
+    </div>
+  </header>
+
+  <!-- ═══ 事件过滤器 ═══ -->
+  <div class="filter-bar">
+    <span class="label">数据源</span>
+    <button class="filter-btn active" data-type="stock" onclick="toggleFilter('stock', this)">📈 股票行情</button>
+    <button class="filter-btn active" data-type="weather" onclick="toggleFilter('weather', this)">🌤 天气数据</button>
+    <button class="filter-btn active" data-type="task" onclick="toggleFilter('task', this)">⚙️ 任务进度</button>
+  </div>
+
+  <!-- ═══ 主布局 ═══ -->
+  <div class="main-grid">
+
+    <!-- ── 左上：监控指标 ── -->
+    <div class="card">
+      <div class="card-header">
+        <span>📊 实时监控</span>
+      </div>
+      <div class="card-body">
+        <div class="monitor-grid">
+          <div class="monitor-item">
+            <div class="monitor-label">活跃连接</div>
+            <div class="monitor-value blue" id="mConnections">0</div>
+          </div>
+          <div class="monitor-item">
+            <div class="monitor-label">总推送次数</div>
+            <div class="monitor-value green" id="mPushes">0</div>
+          </div>
+          <div class="monitor-item">
+            <div class="monitor-label">股票推送</div>
+            <div class="monitor-value purple" id="mStockCount">0</div>
+          </div>
+          <div class="monitor-item">
+            <div class="monitor-label">天气推送</div>
+            <div class="monitor-value amber" id="mWeatherCount">0</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── 右上：事件时间线 ── -->
+    <div class="card">
+      <div class="card-header">
+        <span>⏱ 事件时间线</span>
+      </div>
+      <div class="card-body timeline" id="timeline">
+        <div style="color:var(--text-muted); font-size:0.85rem; text-align:center; padding:20px 0;">
+          等待事件推送...
+        </div>
+      </div>
+    </div>
+
+    <!-- ── 全宽：股票行情 ── -->
+    <div class="card data-panel" id="panel-stock">
+      <div class="card-header">
+        <span>📈 股票实时行情</span>
+        <span style="font-size:0.75rem; color:var(--text-muted)">每秒更新</span>
+      </div>
+      <div class="card-body" style="padding:0;">
+        <table class="stock-table" id="stockTable">
+          <thead>
+            <tr>
+              <th>代码</th>
+              <th>最新价</th>
+              <th>涨跌</th>
+            </tr>
+          </thead>
+          <tbody id="stockBody">
+            <tr><td colspan="3" style="text-align:center; color:var(--text-muted); padding:20px;">等待数据...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ── 第二行左：天气 ── -->
+    <div class="card" id="panel-weather">
+      <div class="card-header">
+        <span>🌤 城市天气</span>
+        <span style="font-size:0.75rem; color:var(--text-muted)">1.5 秒更新</span>
+      </div>
+      <div class="card-body">
+        <div class="weather-grid" id="weatherGrid">
+          <div style="color:var(--text-muted); padding:20px; text-align:center;">等待数据...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── 第二行右：任务进度 ── -->
+    <div class="card" id="panel-task">
+      <div class="card-header">
+        <span>⚙️ 任务进度</span>
+        <span style="font-size:0.75rem; color:var(--text-muted)">2 秒更新</span>
+      </div>
+      <div class="card-body">
+        <div class="task-list" id="taskList">
+          <div style="color:var(--text-muted); padding:20px; text-align:center;">等待数据...</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+  // ══════════════════════════════════════════════════
+  //  前端状态
+  // ══════════════════════════════════════════════════
+  const STATE = {
+    filters: new Set(['stock', 'weather', 'task']),
+    stockData: {},
+    weatherData: [],
+    taskData: [],
+    stats: { activeConnections: 0, totalPushes: 0, perType: {} },
+    timeline: [],
+    maxTimeline: 50,
+  };
+
+  // ══════════════════════════════════════════════════
+  //  SSE 连接
+  // ══════════════════════════════════════════════════
+  const es = new EventSource('/api/sse/stock,weather,task');
+
+  es.addEventListener('connected', (e) => {
+    const badge = document.getElementById('connectionBadge');
+    badge.className = 'connection-badge connected';
+    badge.innerHTML = '<span class="dot"></span> 已连接';
+    addTimeline('connected', 'SSE 连接已建立');
+  });
+
+  es.addEventListener('stock', (e) => {
+    try {
+      const data = JSON.parse(e.data);
+      STATE.stockData = data;
+      renderStock(data);
+    } catch (err) {
+      console.warn('stock parse error:', err);
+    }
+  });
+
+  es.addEventListener('weather', (e) => {
+    try {
+      const data = JSON.parse(e.data);
+      STATE.weatherData = data;
+      renderWeather(data);
+    } catch (err) {
+      console.warn('weather parse error:', err);
+    }
+  });
+
+  es.addEventListener('task', (e) => {
+    try {
+      const data = JSON.parse(e.data);
+      STATE.taskData = data;
+      renderTask(data);
+    } catch (err) {
+      console.warn('task parse error:', err);
+    }
+  });
+
+  es.addEventListener('stats', (e) => {
+    try {
+      const stats = JSON.parse(e.data);
+      STATE.stats = stats;
+      renderStats(stats);
+    } catch (err) {
+      // ignore
+    }
+  });
+
+  es.addEventListener('heartbeat', () => {
+    // 心跳事件自动接收，不处理 UI
+  });
+
+  es.onerror = () => {
+    const badge = document.getElementById('connectionBadge');
+    badge.className = 'connection-badge disconnected';
+    badge.innerHTML = '<span class="dot"></span> 断线重连中...';
+    addTimeline('disconnected', '连接断开，自动重连中...');
+  };
+
+  // ══════════════════════════════════════════════════
+  //  事件过滤
+  // ══════════════════════════════════════════════════
+  function toggleFilter(type, btn) {
+    if (STATE.filters.has(type)) {
+      STATE.filters.delete(type);
+      btn.classList.remove('active');
+      document.getElementById('panel-' + type).classList.add('hidden');
+    } else {
+      STATE.filters.add(type);
+      btn.classList.add('active');
+      document.getElementById('panel-' + type).classList.remove('hidden');
+    }
+  }
+
+  // ══════════════════════════════════════════════════
+  //  渲染函数
+  // ══════════════════════════════════════════════════
+
+  /** 渲染股票行情表 */
+  function renderStock(data) {
+    const tbody = document.getElementById('stockBody');
+    const symbols = Object.keys(data);
+    if (symbols.length === 0) return;
+
+    tbody.innerHTML = symbols.map((sym) => {
+      const s = data[sym];
+      const cls = s.change >= 0 ? 'positive' : 'negative';
+      const sign = s.change >= 0 ? '+' : '';
+      return `<tr>
+        <td class="stock-symbol">${sym}</td>
+        <td class="stock-price">${s.price.toFixed(2)}</td>
+        <td class="stock-change ${cls}">${sign}${s.change.toFixed(2)}</td>
+      </tr>`;
+    }).join('');
+  }
+
+  /** 渲染天气格栅 */
+  function renderWeather(data) {
+    if (!data || data.length === 0) return;
+    const grid = document.getElementById('weatherGrid');
+    grid.innerHTML = data.map((c) => `
+      <div class="weather-card">
+        <div class="city">${c.city}</div>
+        <div class="temp">${c.temperature}°</div>
+        <div class="condition">${c.condition}</div>
+        <div class="humidity">💧 ${c.humidity}%</div>
+      </div>
+    `).join('');
+  }
+
+  /** 渲染任务进度 */
+  function renderTask(data) {
+    if (!data || data.length === 0) return;
+    const list = document.getElementById('taskList');
+    list.innerHTML = data.map((t) => {
+      const barClass = t.status === 'completed' ? 'task-bar completed' : 'task-bar';
+      return `<div class="task-item">
+        <span class="task-name">${t.name}</span>
+        <div class="task-bar-wrap">
+          <div class="${barClass}" style="width:${t.progress}%"></div>
+        </div>
+        <span class="task-pct">${t.progress}%</span>
+      </div>`;
+    }).join('');
+  }
+
+  /** 渲染监控统计 */
+  function renderStats(stats) {
+    document.getElementById('mConnections').textContent = stats.activeConnections ?? 0;
+    document.getElementById('mPushes').textContent = (stats.totalPushes ?? 0).toLocaleString();
+    document.getElementById('mStockCount').textContent = (stats.perType?.stock ?? 0).toLocaleString();
+    document.getElementById('mWeatherCount').textContent = (stats.perType?.weather ?? 0).toLocaleString();
+
+    document.getElementById('headerConnections').textContent = stats.activeConnections ?? 0;
+    document.getElementById('headerPushes').textContent = (stats.totalPushes ?? 0).toLocaleString();
+
+    // 任务推送次数没有独立显示，用总推送-股票-天气
+    const taskPushes = (stats.totalPushes ?? 0) - (stats.perType?.stock ?? 0) - (stats.perType?.weather ?? 0);
+    document.getElementById('mWeatherCount').closest('.monitor-item')
+      .querySelector('.monitor-value').className = 'monitor-value amber';
+    // 简单补充任务计数器在 timeline 里
+  }
+
+  /** 添加时间线条目 */
+  function addTimeline(type, msg) {
+    const now = new Date();
+    const time = now.toLocaleTimeString('zh-CN', { hour12: false });
+    STATE.timeline.unshift({ time, type, msg });
+    if (STATE.timeline.length > STATE.maxTimeline) {
+      STATE.timeline.pop();
+    }
+    renderTimeline();
+  }
+
+  function renderTimeline() {
+    const el = document.getElementById('timeline');
+    // Remove placeholder
+    const placeholder = el.querySelector('div');
+    if (STATE.timeline.length === 0) return;
+
+    el.innerHTML = STATE.timeline.map((item) => `
+      <div class="timeline-item">
+        <span class="tl-time">${item.time}</span>
+        <span class="tl-tag ${item.type}">${item.type}</span>
+        <span class="tl-msg">${item.msg}</span>
+      </div>
+    `).join('');
+  }
+
+  // 从 stats 事件里提取时间线信息
+  const origStatsAdd = es.addEventListener;
+  es.addEventListener('stock', (e) => {
+    try {
+      const data = JSON.parse(e.data);
+      const syms = Object.keys(data);
+      if (syms.length > 0) {
+        addTimeline('stock', `股票行情更新: ${syms.join(', ')}`);
+      }
+    } catch {}
+  });
+
+  es.addEventListener('weather', (e) => {
+    try {
+      const data = JSON.parse(e.data);
+      if (data.length > 0) {
+        addTimeline('weather', `天气数据更新: ${data.map(c => c.city).join(', ')}`);
+      }
+    } catch {}
+  });
+
+  es.addEventListener('task', (e) => {
+    try {
+      const data = JSON.parse(e.data);
+      const running = data.filter(t => t.status === 'running');
+      const completed = data.filter(t => t.status === 'completed');
+      if (completed.length > 0) {
+        addTimeline('task', `${completed.length} 个任务已完成`);
+      }
+      if (running.length > 0) {
+        const avg = Math.round(running.reduce((s, t) => s + t.progress, 0) / running.length);
+        addTimeline('task', `任务进度: 平均 ${avg}%`);
+      }
+    } catch {}
+  });
+
+  // 也监听 stats 事件写入 timeline（保留 stats 的 addEventListener）
+  es.addEventListener('stats', (e) => {
+    try {
+      const stats = JSON.parse(e.data);
+      // Don't add every stats to timeline, only when connections change
+    } catch {}
+  });
+
+  console.log('RealtimeHub 前端已加载，SSE 端点: /api/sse/stock,weather,task');
+  </script>
+</body>
+</html>

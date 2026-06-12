@@ -1,0 +1,16 @@
+{
+  "name": "realtime-hub",
+  "version": "1.0.0",
+  "description": "Node.js SSE 实时推送服务 — 轻量级实时数据推送平台",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "keywords": ["sse", "realtime", "eventsource", "nodejs", "express"],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "express": "^4.21.0"
+  }
+}

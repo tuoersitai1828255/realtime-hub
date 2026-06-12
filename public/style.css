@@ -1,0 +1,463 @@
+/* ── 全局重置 & 基础 ───────────────────────────── */
+*,
+*::before,
+*::after {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+:root {
+  --bg-primary: #0f1117;
+  --bg-secondary: #1a1d27;
+  --bg-card: #1e2230;
+  --bg-hover: #252a3a;
+  --border: #2d3245;
+  --text-primary: #e4e6ed;
+  --text-secondary: #8b90a0;
+  --text-muted: #5c6173;
+  --accent-stock: #3b82f6;
+  --accent-weather: #22c55e;
+  --accent-task: #f59e0b;
+  --accent-success: #22c55e;
+  --accent-danger: #ef4444;
+  --accent-warning: #f59e0b;
+  --accent-info: #6366f1;
+  --font-mono: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --radius: 8px;
+  --radius-sm: 6px;
+}
+
+html {
+  font-size: 14px;
+}
+
+body {
+  font-family: var(--font-sans);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  min-height: 100vh;
+  line-height: 1.5;
+}
+
+/* ── 布局 ────────────────────────────────────────── */
+.app-header {
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border);
+  padding: 16px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.app-header h1 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.app-header h1 .dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent-success);
+  animation: pulse 2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+.header-meta {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.header-meta span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.header-meta .label {
+  color: var(--text-muted);
+}
+
+.header-meta .value {
+  color: var(--text-primary);
+  font-weight: 500;
+  font-family: var(--font-mono);
+}
+
+.main-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  padding: 16px 24px;
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+@media (max-width: 900px) {
+  .main-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ── 卡片通用 ────────────────────────────────────── */
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  font-weight: 500;
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}
+
+.card-body {
+  padding: 16px;
+}
+
+/* ── 数据源切换/过滤 ──────────────────────────────── */
+.filter-bar {
+  padding: 12px 24px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+
+.filter-bar .label {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  margin-right: 4px;
+}
+
+.filter-btn {
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 100px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: all 0.2s;
+  font-family: var(--font-sans);
+}
+
+.filter-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.filter-btn.active {
+  background: var(--accent-info);
+  border-color: var(--accent-info);
+  color: #fff;
+}
+
+.filter-btn.active[data-type="stock"] {
+  background: var(--accent-stock);
+  border-color: var(--accent-stock);
+}
+
+.filter-btn.active[data-type="weather"] {
+  background: var(--accent-weather);
+  border-color: var(--accent-weather);
+}
+
+.filter-btn.active[data-type="task"] {
+  background: var(--accent-task);
+  border-color: var(--accent-task);
+}
+
+/* ── 股票行情表 ──────────────────────────────────── */
+.data-panel {
+  grid-column: 1 / -1;
+}
+
+.stock-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+}
+
+.stock-table th {
+  text-align: left;
+  padding: 8px 12px;
+  color: var(--text-muted);
+  font-weight: 500;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border-bottom: 1px solid var(--border);
+}
+
+.stock-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  transition: background 0.2s;
+}
+
+.stock-table tr:hover td {
+  background: var(--bg-hover);
+}
+
+.stock-table tr:last-child td {
+  border-bottom: none;
+}
+
+.stock-symbol {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.stock-price {
+  font-weight: 600;
+}
+
+.stock-change {
+  font-weight: 500;
+}
+
+.stock-change.positive { color: var(--accent-success); }
+.stock-change.negative { color: var(--accent-danger); }
+
+/* ── 天气格栅 ────────────────────────────────────── */
+.weather-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 10px;
+}
+
+.weather-card {
+  background: var(--bg-secondary);
+  border-radius: var(--radius-sm);
+  padding: 12px;
+  text-align: center;
+  border: 1px solid var(--border);
+}
+
+.weather-card .city {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.weather-card .temp {
+  font-size: 1.4rem;
+  font-weight: 600;
+  font-family: var(--font-mono);
+}
+
+.weather-card .condition {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+.weather-card .humidity {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+/* ── 任务进度 ────────────────────────────────────── */
+.task-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.task-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.task-item .task-name {
+  flex: 1;
+  font-size: 0.85rem;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.task-item .task-bar-wrap {
+  flex: 2;
+  height: 8px;
+  background: var(--bg-secondary);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.task-item .task-bar {
+  height: 100%;
+  border-radius: 4px;
+  background: var(--accent-task);
+  transition: width 0.4s ease;
+}
+
+.task-item .task-bar.completed {
+  background: var(--accent-success);
+}
+
+.task-item .task-pct {
+  width: 40px;
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+/* ── 监控面板 ────────────────────────────────────── */
+.monitor-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+
+.monitor-item {
+  text-align: center;
+  padding: 12px 8px;
+}
+
+.monitor-item .monitor-label {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 4px;
+}
+
+.monitor-item .monitor-value {
+  font-size: 1.6rem;
+  font-weight: 700;
+  font-family: var(--font-mono);
+  line-height: 1.2;
+}
+
+.monitor-value.blue  { color: var(--accent-stock); }
+.monitor-value.green { color: var(--accent-success); }
+.monitor-value.amber { color: var(--accent-warning); }
+.monitor-value.purple { color: var(--accent-info); }
+
+/* ── 时间线 ──────────────────────────────────────── */
+.timeline {
+  max-height: 200px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+.timeline::-webkit-scrollbar {
+  width: 4px;
+}
+
+.timeline::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 2px;
+}
+
+.timeline-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 6px 0;
+  font-size: 0.8rem;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-secondary);
+}
+
+.timeline-item:last-child {
+  border-bottom: none;
+}
+
+.timeline-item .tl-time {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  width: 70px;
+  flex-shrink: 0;
+}
+
+.timeline-item .tl-tag {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-size: 0.65rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  flex-shrink: 0;
+}
+
+.tl-tag.stock   { background: color-mix(in srgb, var(--accent-stock) 20%, transparent); color: var(--accent-stock); }
+.tl-tag.weather { background: color-mix(in srgb, var(--accent-weather) 20%, transparent); color: var(--accent-weather); }
+.tl-tag.task    { background: color-mix(in srgb, var(--accent-task) 20%, transparent); color: var(--accent-task); }
+.tl-tag.stats   { background: color-mix(in srgb, var(--accent-info) 20%, transparent); color: var(--accent-info); }
+.tl-tag.heartbeat { background: color-mix(in srgb, var(--text-muted) 20%, transparent); color: var(--text-muted); }
+
+.timeline-item .tl-msg {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── 连接状态 ────────────────────────────────────── */
+.connection-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 100px;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.connection-badge.connected {
+  background: color-mix(in srgb, var(--accent-success) 15%, transparent);
+  color: var(--accent-success);
+}
+
+.connection-badge.disconnected {
+  background: color-mix(in srgb, var(--accent-danger) 15%, transparent);
+  color: var(--accent-danger);
+}
+
+.connection-badge .dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.connection-badge.connected .dot { background: var(--accent-success); }
+.connection-badge.disconnected .dot { background: var(--accent-danger); }
+
+/* ── 隐藏辅助 ────────────────────────────────────── */
+.hidden {
+  display: none !important;
+}
